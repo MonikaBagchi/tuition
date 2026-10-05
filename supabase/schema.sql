@@ -34,9 +34,10 @@ create table batches (
   subject text not null,
   grade text not null,
   board text not null,
-  meeting_platform text not null default 'google_meet'
+  meeting_platform text not null default 'zoom'
     check (meeting_platform in ('zoom', 'google_meet', 'other')),
   meeting_link text,
+  meeting_passcode text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );

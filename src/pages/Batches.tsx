@@ -3,7 +3,7 @@ import { useBatches } from '../hooks/useBatches'
 import { useStudents } from '../hooks/useStudents'
 import { useEnrollments } from '../hooks/useEnrollments'
 import { Badge, Button, Card, Input, Label, Modal, Select } from '../components/ui'
-import { DAY_NAMES, formatTime } from '../lib/dates'
+import { DAY_NAMES, buildZoomInvite, formatTime } from '../lib/dates'
 import type { BatchRow, MeetingPlatform } from '../lib/database.types'
 
 const emptyBatchForm = {
@@ -11,8 +11,9 @@ const emptyBatchForm = {
   subject: '',
   grade: '',
   board: '',
-  meeting_platform: 'google_meet' as MeetingPlatform,
+  meeting_platform: 'zoom' as MeetingPlatform,
   meeting_link: '',
+  meeting_passcode: '',
 }
 
 export function Batches() {
@@ -24,6 +25,7 @@ export function Batches() {
   const [editingBatch, setEditingBatch] = useState<BatchRow | null>(null)
   const [batchForm, setBatchForm] = useState(emptyBatchForm)
   const [batchError, setBatchError] = useState<string | null>(null)
+  const [copiedBatchId, setCopiedBatchId] = useState<string | null>(null)
 
   const [slotBatchId, setSlotBatchId] = useState<string | null>(null)
   const [slotForm, setSlotForm] = useState({ day_of_week: '1', start_time: '16:00', end_time: '17:00' })
@@ -51,6 +53,7 @@ export function Batches() {
       board: b.board,
       meeting_platform: b.meeting_platform,
       meeting_link: b.meeting_link ?? '',
+      meeting_passcode: b.meeting_passcode ?? '',
     })
     setBatchError(null)
     setBatchModalOpen(true)
@@ -61,12 +64,22 @@ export function Batches() {
       setBatchError('Name, subject, grade, and board are required.')
       return
     }
-    const payload = { ...batchForm, meeting_link: batchForm.meeting_link || null }
+    const payload = {
+      ...batchForm,
+      meeting_link: batchForm.meeting_link || null,
+      meeting_passcode: batchForm.meeting_passcode || null,
+    }
     const result = editingBatch
       ? await updateBatch(editingBatch.id, payload)
       : await createBatch({ ...payload, active: true })
     if (result.error) setBatchError(result.error)
     else setBatchModalOpen(false)
+  }
+
+  async function copyInvite(b: (typeof batches)[number]) {
+    await navigator.clipboard.writeText(buildZoomInvite(b, b.batch_schedule_slots))
+    setCopiedBatchId(b.id)
+    setTimeout(() => setCopiedBatchId((id) => (id === b.id ? null : id)), 2000)
   }
 
   async function handleAddSlot() {
@@ -129,9 +142,15 @@ export function Batches() {
               </div>
 
               {b.meeting_link && (
-                <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs text-teal-700 hover:underline dark:text-teal-400">
-                  {b.meeting_platform === 'zoom' ? 'Zoom link' : b.meeting_platform === 'google_meet' ? 'Google Meet link' : 'Meeting link'} ↗
-                </a>
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-teal-700 hover:underline dark:text-teal-400">
+                    {b.meeting_platform === 'zoom' ? 'Zoom link' : b.meeting_platform === 'google_meet' ? 'Google Meet link' : 'Meeting link'} ↗
+                  </a>
+                  {b.meeting_passcode && <span className="text-slate-500">Passcode: {b.meeting_passcode}</span>}
+                  <button onClick={() => copyInvite(b)} className="text-slate-500 hover:underline">
+                    {copiedBatchId === b.id ? 'Copied!' : 'Copy invite'}
+                  </button>
+                </div>
               )}
 
               <div className="mt-3">
@@ -314,8 +333,8 @@ export function Batches() {
                 value={batchForm.meeting_platform}
                 onChange={(e) => setBatchForm({ ...batchForm, meeting_platform: e.target.value as MeetingPlatform })}
               >
-                <option value="google_meet">Google Meet</option>
                 <option value="zoom">Zoom</option>
+                <option value="google_meet">Google Meet</option>
                 <option value="other">Other</option>
               </Select>
             </div>
@@ -324,9 +343,16 @@ export function Batches() {
               <Input
                 value={batchForm.meeting_link}
                 onChange={(e) => setBatchForm({ ...batchForm, meeting_link: e.target.value })}
-                placeholder="https://…"
+                placeholder="https://zoom.us/j/…"
               />
             </div>
+          </div>
+          <div>
+            <Label>Passcode (optional)</Label>
+            <Input
+              value={batchForm.meeting_passcode}
+              onChange={(e) => setBatchForm({ ...batchForm, meeting_passcode: e.target.value })}
+            />
           </div>
           {batchError && <p className="text-sm text-red-600">{batchError}</p>}
           <div className="flex justify-end gap-2 pt-2">

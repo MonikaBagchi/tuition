@@ -47,8 +47,13 @@ export function Dashboard() {
   }, [batches, today])
 
   const activeEnrollments = enrollments.filter((e) => e.active)
-  const paidEnrollmentIds = new Set(payments.map((p) => p.enrollment_id))
-  const pendingEnrollments = activeEnrollments.filter((e) => !paidEnrollmentIds.has(e.id))
+  const paidByEnrollment = new Map<string, number>()
+  for (const p of payments) {
+    paidByEnrollment.set(p.enrollment_id, (paidByEnrollment.get(p.enrollment_id) ?? 0) + Number(p.amount))
+  }
+  const pendingEnrollments = activeEnrollments.filter(
+    (e) => (paidByEnrollment.get(e.id) ?? 0) < Number(e.fee_amount)
+  )
 
   const loading = batchesLoading || studentsLoading || enrollmentsLoading
 

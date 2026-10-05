@@ -33,6 +33,7 @@ export interface BatchRow {
   board: string
   meeting_platform: MeetingPlatform
   meeting_link: string | null
+  meeting_passcode: string | null
   active: boolean
   created_at: string
 }

@@ -15,14 +15,31 @@ export function Fees() {
   const [modalEnrollmentId, setModalEnrollmentId] = useState<string | null>(null)
   const [form, setForm] = useState({ amount: '', payment_date: todayISO(), mode: 'upi' as PaymentMode, notes: '' })
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  async function loadPayments() {
-    const { data } = await supabase.from('payments').select('*').eq('period_covered', period)
+  async function loadPayments(currentPeriod = period) {
+    const { data, error } = await supabase.from('payments').select('*').eq('period_covered', currentPeriod)
+    if (error) {
+      setError(error.message)
+      return
+    }
     setPayments(data ?? [])
   }
 
   useEffect(() => {
-    loadPayments()
+    let cancelled = false
+    supabase
+      .from('payments')
+      .select('*')
+      .eq('period_covered', period)
+      .then(({ data, error }) => {
+        if (cancelled) return
+        if (error) setError(error.message)
+        else setPayments(data ?? [])
+      })
+    return () => {
+      cancelled = true
+    }
   }, [period])
 
   const activeEnrollments = enrollments.filter((e) => e.active)
@@ -47,7 +64,8 @@ export function Fees() {
   async function handleSavePayment() {
     if (!modalEnrollmentId || !form.amount) return
     setSaving(true)
-    await supabase.from('payments').insert({
+    setError(null)
+    const { error: insertError } = await supabase.from('payments').insert({
       enrollment_id: modalEnrollmentId,
       amount: Number(form.amount),
       payment_date: form.payment_date,
@@ -56,6 +74,10 @@ export function Fees() {
       notes: form.notes || null,
     })
     setSaving(false)
+    if (insertError) {
+      setError(`Could not save payment: ${insertError.message}`)
+      return
+    }
     setModalEnrollmentId(null)
     await loadPayments()
   }
@@ -74,6 +96,8 @@ export function Fees() {
           </Select>
         </div>
       </div>
+
+      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Card className="p-4">

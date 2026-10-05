@@ -47,6 +47,10 @@ export function Share() {
       lines.push('Sharing today\'s material:')
       for (const m of selectedMaterials) lines.push(`• ${m.title} — ${m.drive_link}`)
     }
+    if (recipientType === 'batch' && selectedBatch?.meeting_link) {
+      lines.push('', `Next class Zoom: ${selectedBatch.meeting_link}`)
+      if (selectedBatch.meeting_passcode) lines.push(`Passcode: ${selectedBatch.meeting_passcode}`)
+    }
     setMessage(lines.join('\n'))
     setSaved(false)
   }

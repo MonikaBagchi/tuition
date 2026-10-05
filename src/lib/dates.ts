@@ -15,3 +15,16 @@ export function formatTime(time: string) {
 export function todayISO() {
   return new Date().toISOString().slice(0, 10)
 }
+
+export function buildZoomInvite(
+  batch: { name: string; meeting_link: string | null; meeting_passcode: string | null },
+  slots: { day_of_week: number; start_time: string; end_time: string }[]
+) {
+  const lines = [`*${batch.name}* — Zoom class`]
+  for (const s of [...slots].sort((a, b) => a.day_of_week - b.day_of_week)) {
+    lines.push(`${DAY_NAMES[s.day_of_week]} ${formatTime(s.start_time)}–${formatTime(s.end_time)}`)
+  }
+  if (batch.meeting_link) lines.push(`Join: ${batch.meeting_link}`)
+  if (batch.meeting_passcode) lines.push(`Passcode: ${batch.meeting_passcode}`)
+  return lines.join('\n')
+}
